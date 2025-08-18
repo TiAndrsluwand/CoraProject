@@ -32,6 +32,7 @@ export const Recorder = () => {
     setDetectedKey(null);
     setAnalysisError(null);
     setAnalysisProgress(0);
+
   };
 
   const analyzeAudio = async () => {
@@ -59,6 +60,8 @@ export const Recorder = () => {
         throw new Error("No musical notes were detected in the recording");
       }
 
+
+
       // Step 3: Analyze the melody
       setAnalysisProgress(70);
       const melodyAnalysis = analyzeMelody(detectedNotes);
@@ -77,13 +80,13 @@ export const Recorder = () => {
         setDetectedKey(melodyAnalysis.key || null);
       }
 
-      // Step 4: Create chord suggestions (limit to a few top suggestions)
+      // Step 4: Create chord suggestions (limit to 1 most accurate recommendation)
       setAnalysisProgress(85);
       const chordEngine = new ChordSuggestionEngine({
-        maxProgressions: 3, // show up to 3 recommendations
-        minChordDuration: 1000,
-        extendedChords: true,
-        jazziness: 0.5,
+        maxProgressions: 1, // show only 1 most accurate recommendation
+        minChordDuration: 800, // shorter duration for more responsive chord changes
+        extendedChords: false, // use simpler chords for more accurate traditional progressions
+        jazziness: 0.1, // minimal jazziness for more accurate traditional progressions
       });
 
       console.log("Detected notes:", detectedNotes);
@@ -223,15 +226,15 @@ export const Recorder = () => {
           </div>
         )}
 
-        {chordProgressions.length > 0 && (
+                {chordProgressions.length > 0 && (
           <div className="chord-suggestions" style={{ marginTop: "20px" }}>
-            <h3>Suggested Chord Progressions:</h3>
+            <h3>Recommended Chord Progression:</h3>
             {chordProgressions.map((progression, idx) => (
               <div key={progression.id} style={{ marginTop: "10px" }}>
                 <h4>
                   {progression.name} in {progression.key}
                 </h4>
-                <div style={{ display: "flex", gap: "10px" }}>
+                <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
                   {progression.chords.map((chord, cIndex) => {
                     const isActive =
                       selectedProgressionIndex === idx &&
@@ -264,9 +267,9 @@ export const Recorder = () => {
               </div>
             ))}
 
-            {/* Show piano for the first suggested progression */}
+            {/* Show piano for the selected chord */}
             <div style={{ marginTop: 14 }}>
-              <h4>Keyboard (highlights first progression)</h4>
+              <h4>Piano Keyboard</h4>
               <PianoKeyboard
                 highlightedNotes={selectedNotes}
                 detectedKey={detectedKey}

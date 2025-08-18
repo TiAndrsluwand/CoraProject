@@ -23,19 +23,34 @@ const ALL_KEYS = makeKeys(2, 3); // C3..B4
 const WHITE_KEY_WIDTH = 48;
 const BLACK_KEY_WIDTH = 32;
 
+/**
+ * Normalizes note tokens to base note names for consistent comparison
+ * This function handles both notes with and without octaves, and standardizes
+ * flat/sharp notation to match the piano keyboard's note system
+ */
 function normalizeNoteToken(n) {
   if (!n) return null;
+  
   let s = String(n).trim();
-  s = s.replace(/[0-9]/g, "");
+  
+  // Remove octave numbers first
+  s = s.replace(/\d+$/, "");
+  
+  // Standardize flat/sharp notation to match our NOTES array
   s = s.replace(/[♯#]/g, "#").replace(/[♭b]/g, "b");
+  
+  // Convert common flat notations to sharp notations to match our NOTES array
   s = s
     .replace(/Db/g, "C#")
     .replace(/Eb/g, "D#")
     .replace(/Gb/g, "F#")
     .replace(/Ab/g, "G#")
     .replace(/Bb/g, "A#");
+  
+  // Extract the note name and optional sharp
   const m = s.match(/^([A-G])(#)?/i);
   if (!m) return null;
+  
   return m[1].toUpperCase() + (m[2] || "");
 }
 
@@ -43,25 +58,12 @@ export default function PianoKeyboard({
   highlightedNotes = [],
   detectedKey = null,
 }) {
-  const normalized = new Set(
-    (highlightedNotes || []).map(normalizeNoteToken).filter(Boolean)
+  // Normalize highlighted notes (chord notes) to base note names for consistent comparison
+  const normalizedChordNotes = new Set(
+    (highlightedNotes || [])
+      .map(normalizeNoteToken)
+      .filter(Boolean)
   );
-
-  // compute scale notes from detectedKey
-  const scaleSet = new Set();
-  if (detectedKey) {
-    const parts = String(detectedKey).split(/\s+/);
-    const root = normalizeNoteToken(parts[0]);
-    const mode = (parts[1] || "").toLowerCase();
-    const rootIndex = NOTES.indexOf(root);
-    if (root && rootIndex >= 0) {
-      const intervals =
-        mode.startsWith("m") || mode === "minor"
-          ? [0, 2, 3, 5, 7, 8, 10]
-          : [0, 2, 4, 5, 7, 9, 11];
-      for (const iv of intervals) scaleSet.add(NOTES[(rootIndex + iv) % 12]);
-    }
-  }
 
   // Prepare white keys and precompute left positions for black keys
   const whiteKeys = [];
@@ -93,7 +95,16 @@ export default function PianoKeyboard({
         <div style={{ display: "flex" }}>
           {whiteKeys.map((w) => {
             const base = w.note;
-            const isHighlighted = normalized.has(base) || scaleSet.has(base);
+            const isChordNote = normalizedChordNotes.has(base);
+            
+            // Simple highlighting: chord notes in orange, others in white
+            const background = isChordNote 
+              ? "linear-gradient(180deg,#fff4e6,#ffd6a5)" // Orange for chord
+              : "#fff";
+            const border = isChordNote 
+              ? "2px solid #ff8c00" 
+              : "1px solid #ccc";
+            
             return (
               <div
                 key={w.full}
@@ -101,12 +112,8 @@ export default function PianoKeyboard({
                 style={{
                   width: WHITE_KEY_WIDTH,
                   height: 160,
-                  background: isHighlighted
-                    ? "linear-gradient(180deg,#fff4e6,#ffd6a5)"
-                    : "#fff",
-                  border: isHighlighted
-                    ? "2px solid #ff8c00"
-                    : "1px solid #ccc",
+                  background,
+                  border,
                   boxSizing: "border-box",
                   display: "flex",
                   alignItems: "flex-end",
@@ -132,7 +139,16 @@ export default function PianoKeyboard({
         >
           {blackKeys.map((b) => {
             const base = b.note;
-            const isHighlighted = normalized.has(base) || scaleSet.has(base);
+            const isChordNote = normalizedChordNotes.has(base);
+            
+            // Simple highlighting: chord notes in orange, others in black
+            const background = isChordNote 
+              ? "linear-gradient(180deg,#ff8c00,#c73800)" // Orange for chord
+              : "linear-gradient(180deg,#222,#000)";
+            const border = isChordNote 
+              ? "2px solid #ff8c00" 
+              : "1px solid #333";
+            
             return (
               <div
                 key={b.full}
@@ -142,9 +158,7 @@ export default function PianoKeyboard({
                   left: b.left,
                   width: BLACK_KEY_WIDTH,
                   height: 100,
-                  background: isHighlighted
-                    ? "linear-gradient(180deg,#ff8c00,#c73800)"
-                    : "linear-gradient(180deg,#222,#000)",
+                  background,
                   color: "#fff",
                   borderRadius: 4,
                   display: "flex",
@@ -160,8 +174,9 @@ export default function PianoKeyboard({
           })}
         </div>
       </div>
-      <div style={{ marginTop: 8, color: "#444" }}>
-        Highlighted: {Array.from(normalized).join(", ") || "(none)"}
+      
+      <div style={{ marginTop: 8, color: "#444", fontSize: 12 }}>
+        Chord notes: {Array.from(normalizedChordNotes).join(", ") || "(none)"}
       </div>
     </div>
   );
